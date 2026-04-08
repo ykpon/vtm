@@ -1,0 +1,156 @@
+# VTM — Voice To Mic
+
+Console utility that converts text to speech and plays it through a virtual microphone (e.g. VB-Audio Virtual Cable).
+
+## Requirements
+
+- Python 3.10+
+- [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) (or any similar virtual audio device)
+
+## Installation
+
+```bash
+pip install -r requirements.txt
+```
+
+The first time you synthesize text, the TTS model will be downloaded automatically.
+
+## Usage
+
+```bash
+python main.py
+```
+
+On startup VTM tries to auto-detect VB-Audio Virtual Cable. If it is not found, select the output device manually:
+
+```
+/device list          # show available audio devices
+/device set 5         # select device by index
+```
+
+After that, simply type text and press Enter — it will be synthesized and played into the selected device:
+
+```
+> Hello world
+```
+
+### Commands
+
+| Command | Description |
+|---|---|
+| `/help` | Show all available commands |
+| `/tts list` | List available TTS engines |
+| `/tts use <name>` | Switch active TTS engine |
+| `/tts config` | Show current engine config |
+| `/tts config <key> <value>` | Set engine parameter |
+| `/device list` | List output audio devices |
+| `/device set <index>` | Set output device by index |
+| `/device auto` | Auto-detect virtual cable |
+| `/foreplay <text>` | Pre-synthesize intro audio |
+| `/foreplay-on` | Enable intro before each message |
+| `/foreplay-off` | Disable intro |
+| `/foreplay-status` | Show foreplay state |
+| `/quit` | Exit |
+
+### Foreplay (intro audio)
+
+You can prepare an audio intro that will be played before every message:
+
+```
+/foreplay Attention!
+/foreplay-on
+> Some important message    # plays "Attention!" first, then the message
+/foreplay-off               # disable intro
+```
+
+### Vosk TTS config
+
+The built-in Vosk engine supports a `speaker_id` parameter (0–4):
+
+```
+/tts config                    # show current settings
+/tts config speaker_id 2       # switch to speaker 2
+```
+
+Speakers 0–2 are female, 3–4 are male.
+
+## Adding a custom TTS engine
+
+### 1. Create engine class
+
+Create a new file in `tts/engines/`, for example `tts/engines/my_engine.py`:
+
+```python
+from tts.base import TTSEngine
+
+
+class MyTTSEngine(TTSEngine):
+    name = "my-tts"
+    description = "My custom TTS engine"
+
+    def get_config_schema(self) -> dict[str, dict]:
+        """Define configurable parameters.
+
+        Each parameter is a dict with keys:
+          - type:        Python type (int, float, str)
+          - default:     Default value
+          - description: Shown in /tts config output
+          - min, max:    (optional) Bounds for numeric types
+        """
+        return {
+            "speed": {
+                "type": float,
+                "default": 1.0,
+                "min": 0.5,
+                "max": 2.0,
+                "description": "Speech speed multiplier",
+            },
+        }
+
+    def synthesize(self, text: str, output_path: str) -> None:
+        """Synthesize text and write a WAV file to output_path."""
+        speed = self.get_config_value("speed")
+        # ... your TTS logic here ...
+        # Must produce a valid WAV file at output_path
+```
+
+### 2. Register the engine
+
+Open `main.py` and add your engine to `build_registry()`:
+
+```python
+from tts.engines.my_engine import MyTTSEngine
+
+def build_registry() -> TTSRegistry:
+    registry = TTSRegistry()
+    registry.register(VoskTTSEngine())
+    registry.register(MyTTSEngine())
+    return registry
+```
+
+### 3. Use it
+
+```
+/tts list              # verify it appears
+/tts use my-tts        # activate
+/tts config speed 1.5  # configure
+```
+
+## Project structure
+
+```
+vtm/
+├── main.py                     # REPL and command handling
+├── requirements.txt
+├── audio/
+│   └── player.py               # Audio output to selected device
+└── tts/
+    ├── base.py                 # TTSEngine abstract base class
+    ├── registry.py             # Engine registry
+    └── engines/
+        └── vosk_engine.py      # Vosk TTS implementation
+```
+
+## License
+
+MIT
