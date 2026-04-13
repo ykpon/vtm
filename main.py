@@ -248,13 +248,13 @@ def run_console(registry: TTSRegistry, state: dict):
             print(err)
 
 
-def run_web(registry: TTSRegistry, state: dict, port: int):
+def run_web(registry: TTSRegistry, state: dict, port: int, host: str = "127.0.0.1"):
     from web_server import WebInputServer
 
-    server = WebInputServer(port=port)
+    server = WebInputServer(port=port, host=host)
     server.start()
     print(f"VTM - Voice To Mic (web mode)")
-    print(f"Web interface: http://localhost:{port}")
+    print(f"Web interface: http://{host}:{port}")
     print("Console input is also active. Type /help for commands.\n")
 
     while True:
@@ -302,13 +302,17 @@ def main():
         "--web", type=int, nargs="?", const=5555, default=None, metavar="PORT",
         help="Start web server for remote input (default port: 5555)",
     )
+    parser.add_argument(
+        "--host", type=str, default="127.0.0.1",
+        help="Web server bind address (default: 127.0.0.1, use 0.0.0.0 for all interfaces)",
+    )
     args = parser.parse_args()
 
     registry = build_registry()
     state = init_state()
 
     if args.web is not None:
-        run_web(registry, state, args.web)
+        run_web(registry, state, args.web, args.host)
     else:
         run_console(registry, state)
 

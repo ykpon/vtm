@@ -92,7 +92,8 @@ frm.addEventListener('submit', async (e) => {
 
 
 class WebInputServer:
-    def __init__(self, port: int = 5555):
+    def __init__(self, port: int = 5555, host: str = "127.0.0.1"):
+        self.host = host
         self.port = port
         self.text_queue: queue.Queue[str] = queue.Queue()
         self._server: HTTPServer | None = None
@@ -137,7 +138,7 @@ class WebInputServer:
             def log_message(self, format, *args):
                 pass  # suppress default stderr logs
 
-        self._server = HTTPServer(("0.0.0.0", self.port), Handler)
+        self._server = HTTPServer((self.host, self.port), Handler)
         self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
         self._thread.start()
 

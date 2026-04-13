@@ -23,12 +23,17 @@ python main.py
 
 ### Web mode (remote input)
 
-Start with `--web` to launch a built-in web server. Open the URL in a browser (even on another device in the same network) and type text remotely:
+Start with `--web` to launch a built-in web server. Open the URL in a browser and type text remotely:
 
 ```bash
-python main.py --web          # default port 5555
-python main.py --web 8080     # custom port
+python main.py --web                        # localhost:5555
+python main.py --web 8080                   # localhost:8080
+python main.py --web --host 0.0.0.0         # all interfaces, port 5555
+python main.py --web --host 192.168.1.100   # specific LAN address
+python main.py --web 8080 --host 0.0.0.0   # all interfaces, port 8080
 ```
+
+By default the server binds to `127.0.0.1` (localhost only). Use `--host 0.0.0.0` to make it accessible from other devices in the local network, or specify the exact LAN IP.
 
 Console input remains active alongside the web interface.
 
