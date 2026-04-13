@@ -74,16 +74,47 @@ You can prepare an audio intro that will be played before every message:
 /foreplay-off               # disable intro
 ```
 
-### Vosk TTS config
+### TTS engines
 
-The built-in Vosk engine supports a `speaker_id` parameter (0–4):
+#### Vosk
+
+Offline Russian TTS with 5 speakers.
 
 ```
-/tts config                    # show current settings
-/tts config speaker_id 2       # switch to speaker 2
+/tts use vosk
+/tts config speaker_id 2       # speakers 0–2 female, 3–4 male
 ```
 
-Speakers 0–2 are female, 3–4 are male.
+#### Silero
+
+Multi-language TTS powered by [Silero Models](https://github.com/snakers4/silero-models). Russian uses the latest `v5_4_ru` model with automatic stress and homograph resolution.
+
+```
+/tts use silero
+/tts config                    # show all parameters
+```
+
+| Parameter | Default | Description |
+|---|---|---|
+| `language` | `ru` | Language (`ru`, `en`, `de`, `es`, `fr`) |
+| `speaker` | `xenia` | Speaker voice (depends on language) |
+| `sample_rate` | `48000` | Sample rate (8000, 24000, 48000) |
+| `put_accent` | `true` | Auto stress placement (v5 Russian) |
+| `put_yo` | `true` | Auto ё replacement (v5 Russian) |
+| `put_stress_homo` | `true` | Resolve stress homographs (v5 Russian) |
+| `put_yo_homo` | `true` | Resolve ё homographs (v5 Russian) |
+
+**Russian speakers:** `aidar`, `baya`, `kseniya`, `xenia`, `eugene`
+**English speakers:** `en_0` – `en_117` (118 voices)
+
+Examples:
+
+```
+/tts config language en
+/tts config speaker en_5
+/tts config sample_rate 24000
+/tts config put_accent false
+```
 
 ## Adding a custom TTS engine
 
@@ -160,7 +191,8 @@ vtm/
     ├── base.py                 # TTSEngine abstract base class
     ├── registry.py             # Engine registry
     └── engines/
-        └── vosk_engine.py      # Vosk TTS implementation
+        ├── vosk_engine.py      # Vosk TTS implementation
+        └── silero_engine.py    # Silero TTS implementation
 ```
 
 ## License
