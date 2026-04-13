@@ -2,3 +2,5 @@ vosk-tts
 sounddevice
 soundfile
 numpy
+torch
+imegaconf

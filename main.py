@@ -5,12 +5,14 @@ import tempfile
 
 from audio.player import find_virtual_cable, list_output_devices, play_audio
 from tts.engines.vosk_engine import VoskTTSEngine
+from tts.engines.silero_engine import SileroTTSEngine
 from tts.registry import TTSRegistry
 
 
 def build_registry() -> TTSRegistry:
     registry = TTSRegistry()
     registry.register(VoskTTSEngine())
+    registry.register(SileroTTSEngine())
     return registry
 
 
