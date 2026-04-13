@@ -1,3 +1,4 @@
+import argparse
 import os
 import sys
 import tempfile
@@ -182,11 +183,36 @@ def handle_command(line: str, registry: TTSRegistry, state: dict) -> bool:
     return True
 
 
-def main():
-    registry = build_registry()
-    state = {}
+def process_text(text: str, registry: TTSRegistry, state: dict) -> str | None:
+    """Synthesize and play text. Returns error message or None on success."""
+    engine = registry.get_active()
+    if engine is None:
+        return "No TTS engine selected. Use /tts list and /tts use <name>."
 
-    # Auto-detect virtual cable on startup
+    device = state.get("device")
+    if device is None:
+        return "No output device set. Use /device list and /device set <index>."
+
+    try:
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
+            tmp_path = tmp.name
+
+        engine.synthesize(text, tmp_path)
+        if state.get("foreplay_on") and state.get("foreplay_file"):
+            play_audio(state["foreplay_file"], device)
+        play_audio(tmp_path, device)
+    except Exception as e:
+        return f"Error: {e}"
+    finally:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+    return None
+
+
+def init_state() -> dict:
+    state = {}
     cable_idx = find_virtual_cable()
     if cable_idx is not None:
         state["device"] = cable_idx
@@ -194,7 +220,10 @@ def main():
         print(f"Auto-detected virtual cable: [{cable_idx}] {devices.get(cable_idx, '?')}")
     else:
         print("Virtual cable not detected. Use /device list and /device set <index>.")
+    return state
 
+
+def run_console(registry: TTSRegistry, state: dict):
     print("VTM - Voice To Mic")
     print("Type text to synthesize, or /help for commands.\n")
 
@@ -212,32 +241,74 @@ def main():
             handle_command(text, registry, state)
             continue
 
-        # Synthesize and play
-        engine = registry.get_active()
-        if engine is None:
-            print("No TTS engine selected. Use /tts list and /tts use <name>.")
+        err = process_text(text, registry, state)
+        if err:
+            print(err)
+
+
+def run_web(registry: TTSRegistry, state: dict, port: int):
+    from web_server import WebInputServer
+
+    server = WebInputServer(port=port)
+    server.start()
+    print(f"VTM - Voice To Mic (web mode)")
+    print(f"Web interface: http://localhost:{port}")
+    print("Console input is also active. Type /help for commands.\n")
+
+    while True:
+        # Check web queue (non-blocking)
+        web_text = server.get_text(timeout=0.05)
+        if web_text:
+            if web_text.startswith("/"):
+                print(f"[web] {web_text}")
+                handle_command(web_text, registry, state)
+            else:
+                print(f"[web] {web_text}")
+                err = process_text(web_text, registry, state)
+                if err:
+                    print(err)
             continue
 
-        device = state.get("device")
-        if device is None:
-            print("No output device set. Use /device list and /device set <index>.")
-            continue
-
+        # Check console input (non-blocking via select on unix, polling on windows)
         try:
-            with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
-                tmp_path = tmp.name
+            import msvcrt
+            if msvcrt.kbhit():
+                text = input("> ").strip()
+                if text:
+                    if text.startswith("/"):
+                        handle_command(text, registry, state)
+                    else:
+                        err = process_text(text, registry, state)
+                        if err:
+                            print(err)
+        except ImportError:
+            import select
+            if select.select([sys.stdin], [], [], 0.05)[0]:
+                text = sys.stdin.readline().strip()
+                if text:
+                    if text.startswith("/"):
+                        handle_command(text, registry, state)
+                    else:
+                        err = process_text(text, registry, state)
+                        if err:
+                            print(err)
 
-            engine.synthesize(text, tmp_path)
-            if state.get("foreplay_on") and state.get("foreplay_file"):
-                play_audio(state["foreplay_file"], device)
-            play_audio(tmp_path, device)
-        except Exception as e:
-            print(f"Error: {e}")
-        finally:
-            try:
-                os.unlink(tmp_path)
-            except OSError:
-                pass
+
+def main():
+    parser = argparse.ArgumentParser(description="VTM - Voice To Mic")
+    parser.add_argument(
+        "--web", type=int, nargs="?", const=5555, default=None, metavar="PORT",
+        help="Start web server for remote input (default port: 5555)",
+    )
+    args = parser.parse_args()
+
+    registry = build_registry()
+    state = init_state()
+
+    if args.web is not None:
+        run_web(registry, state, args.web)
+    else:
+        run_console(registry, state)
 
 
 if __name__ == "__main__":

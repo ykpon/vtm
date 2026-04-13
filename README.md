@@ -21,6 +21,17 @@ The first time you synthesize text, the TTS model will be downloaded automatical
 python main.py
 ```
 
+### Web mode (remote input)
+
+Start with `--web` to launch a built-in web server. Open the URL in a browser (even on another device in the same network) and type text remotely:
+
+```bash
+python main.py --web          # default port 5555
+python main.py --web 8080     # custom port
+```
+
+Console input remains active alongside the web interface.
+
 On startup VTM tries to auto-detect VB-Audio Virtual Cable. If it is not found, select the output device manually:
 
 ```
@@ -141,6 +152,7 @@ def build_registry() -> TTSRegistry:
 ```
 vtm/
 ├── main.py                     # REPL and command handling
+├── web_server.py               # Web interface for remote input
 ├── requirements.txt
 ├── audio/
 │   └── player.py               # Audio output to selected device
